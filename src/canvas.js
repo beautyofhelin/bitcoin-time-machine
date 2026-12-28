@@ -60,6 +60,38 @@ export function getTxPalette(tx) {
   };
 }
 
+/**
+ * Pick the most precise label that fully fits inside a tile's inner width.
+ * Narrow tiles drop the " BTC" suffix and then reduce decimals, so text never
+ * reaches a tile border. Returns null when even the shortest label cannot fit.
+ */
+export function fitTileLabel(ctx, candidates, maxWidth) {
+  for (const c of candidates) {
+    if (ctx.measureText(c).width <= maxWidth) return c;
+  }
+  return null;
+}
+
+export function btcLabelCandidates(val, tileW) {
+  if (!Number.isFinite(val)) return ["—"];
+  const full = formatBtc(val);
+  const bare = full.replace(/ BTC$/, "");
+  const short = [];
+  if (val >= 1000) {
+    short.push(val.toLocaleString("en-US", { maximumFractionDigits: 1 }));
+    short.push(Math.round(val).toLocaleString("en-US"));
+    short.push((val / 1000).toFixed(1) + "k");
+  } else if (val >= 1) {
+    short.push(val.toFixed(3), val.toFixed(2), val.toFixed(1));
+  } else if (val >= 0.001) {
+    short.push(val.toFixed(4), val.toFixed(3), val.toFixed(2));
+  } else {
+    short.push(val.toFixed(6), val.toFixed(5), val.toFixed(4), val.toFixed(3));
+  }
+  const withUnit = short.map((s) => s + " BTC");
+  return tileW < 95 ? [bare, ...short] : [full, ...withUnit, bare, ...short];
+}
+
 function roundRectPath(ctx, x, y, w, h, r) {
   const rad = Math.max(0, Math.min(r, w / 2, h / 2));
   ctx.beginPath();
@@ -315,41 +347,66 @@ export class BlockAnatomyCanvas {
 
       if (isSoloBlock && cw > 220 && ch > 150) {
         this._renderSingleBullionEngraving(ctx, cx, cy, cw, ch, tx);
-      } else if (cw >= 62 && ch >= 36) {
+      } else if (cw >= 34 && ch >= 18) {
+        // Hard clip to the tile interior so no glyph can ever touch a border.
         ctx.save();
-        roundRectPath(ctx, cx + 2, cy + 2, cw - 4, ch - 4, 5);
+        ctx.beginPath();
+        ctx.rect(cx + 3, cy + 3, Math.max(0, cw - 6), Math.max(0, ch - 6));
         ctx.clip();
 
         ctx.textAlign = "left";
         ctx.textBaseline = "top";
-        const padX = 9;
-        const padY = 8;
+        const padX = cw >= 62 ? 9 : 5;
+        const padY = ch >= 36 ? 8 : 4;
+        const innerW = cw - padX - Math.max(padX, 6);
 
-        if (tx.isCoinbase && ch >= 56) {
+        if (cw >= 62 && ch >= 36 && tx.isCoinbase && ch >= 56) {
           ctx.fillStyle = "#F5D07B";
           ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
-          ctx.fillText("★ COINBASE", cx + padX, cy + padY);
+          const badge = fitTileLabel(ctx, ["★ COINBASE", "COINBASE"], innerW);
+          if (badge) ctx.fillText(badge, cx + padX, cy + padY);
 
           ctx.fillStyle = pal.text;
           ctx.font = '600 13px "JetBrains Mono", ui-monospace, monospace';
-          ctx.fillText(formatBtc(tx.totalOutBtc), cx + padX, cy + padY + 15);
-        } else {
+          const amt = fitTileLabel(ctx, btcLabelCandidates(tx.totalOutBtc, cw), innerW);
+          if (amt) ctx.fillText(amt, cx + padX, cy + padY + 15);
+        } else if (cw >= 62 && ch >= 36) {
           ctx.fillStyle = pal.text;
           const fontSize = cw >= 115 && ch >= 56 ? 12.5 : 10.5;
           ctx.font = `600 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
-          const primary =
+          const candidates =
             this.metric === "vsize"
-              ? `${tx.vsize.toLocaleString("en-US")} vB`
-              : formatBtc(tx.totalOutBtc);
-          ctx.fillText(primary, cx + padX, cy + padY);
+              ? [`${tx.vsize.toLocaleString("en-US")} vB`, tx.vsize.toLocaleString("en-US")]
+              : btcLabelCandidates(tx.totalOutBtc, cw);
+          const primary = fitTileLabel(ctx, candidates, innerW);
+          if (primary) ctx.fillText(primary, cx + padX, cy + padY);
 
           if (ch >= 46) {
             ctx.fillStyle = pal.subtext;
             ctx.font = '500 10px "JetBrains Mono", ui-monospace, monospace';
             const secondary = tx.isCoinbase
-              ? "Block Reward"
-              : `${tx.feeRate.toFixed(1)} sat/vB`;
-            ctx.fillText(secondary, cx + padX, cy + padY + fontSize + 5);
+              ? fitTileLabel(ctx, ["Block Reward", "Reward"], innerW)
+              : fitTileLabel(
+                  ctx,
+                  [`${tx.feeRate.toFixed(1)} sat/vB`, `${tx.feeRate.toFixed(0)} sat/vB`],
+                  innerW
+                );
+            if (secondary) ctx.fillText(secondary, cx + padX, cy + padY + fontSize + 5);
+          }
+        } else if (cw >= 40 && ch >= 20) {
+          // Small tiles: one compact, unit-free number if it fits cleanly.
+          ctx.fillStyle = pal.text;
+          ctx.font = '600 9px "JetBrains Mono", ui-monospace, monospace';
+          const compact =
+            this.metric === "vsize"
+              ? tx.vsize.toLocaleString("en-US")
+              : tx.totalOutBtc >= 1
+                ? tx.totalOutBtc.toFixed(1)
+                : tx.totalOutBtc >= 0.01
+                  ? tx.totalOutBtc.toFixed(2)
+                  : tx.totalOutBtc.toFixed(3);
+          if (ctx.measureText(compact).width <= innerW && ch - padY >= 12) {
+            ctx.fillText(compact, cx + padX, cy + padY);
           }
         }
         ctx.restore();

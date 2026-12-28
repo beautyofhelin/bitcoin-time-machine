@@ -6,7 +6,7 @@ import {
   formatUtcDateLong,
   truncateHash,
 } from "./core.js";
-import { getTxPalette } from "./canvas.js";
+import { getTxPalette, fitTileLabel, btcLabelCandidates } from "./canvas.js";
 
 function roundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -310,28 +310,40 @@ export function renderShareCard(canvas, { snapshot, calc, metric = "value" }) {
     ctx.stroke();
     ctx.globalAlpha = 1;
 
-    if (gw >= 78 && gh >= 46) {
+    if (gw >= 40 && gh >= 20) {
       ctx.save();
-      roundRect(ctx, gx + 2, gy + 2, gw - 4, gh - 4, 4);
+      ctx.beginPath();
+      ctx.rect(gx + 3, gy + 3, Math.max(0, gw - 6), Math.max(0, gh - 6));
       ctx.clip();
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
-      if (r.item.isCoinbase) {
+      const innerW = gw - 16;
+      if (gw >= 62 && gh >= 36 && r.item.isCoinbase) {
         ctx.fillStyle = "#F5D07B";
         ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
-        ctx.fillText("★ COINBASE", gx + 8, gy + 8);
+        const badge = fitTileLabel(ctx, ["★ COINBASE", "COINBASE"], innerW);
+        if (badge) ctx.fillText(badge, gx + 8, gy + 8);
         ctx.fillStyle = pal.text;
         ctx.font = '600 12px "JetBrains Mono", ui-monospace, monospace';
-        ctx.fillText(formatBtc(r.item.totalOutBtc), gx + 8, gy + 23);
-      } else {
+        const amt = fitTileLabel(ctx, btcLabelCandidates(r.item.totalOutBtc, gw), innerW);
+        if (amt) ctx.fillText(amt, gx + 8, gy + 23);
+      } else if (gw >= 62 && gh >= 36) {
         ctx.fillStyle = pal.text;
         ctx.font = '600 11px "JetBrains Mono", ui-monospace, monospace';
-        ctx.fillText(formatBtc(r.item.totalOutBtc), gx + 8, gy + 8);
+        const amt = fitTileLabel(ctx, btcLabelCandidates(r.item.totalOutBtc, gw), innerW);
+        if (amt) ctx.fillText(amt, gx + 8, gy + 8);
         if (gh >= 58) {
           ctx.fillStyle = pal.subtext;
           ctx.font = '500 10px "JetBrains Mono", ui-monospace, monospace';
-          ctx.fillText(`${r.item.feeRate.toFixed(0)} sat/vB`, gx + 8, gy + 24);
+          const fee = fitTileLabel(ctx, [`${r.item.feeRate.toFixed(0)} sat/vB`], innerW);
+          if (fee) ctx.fillText(fee, gx + 8, gy + 24);
         }
+      } else if (gw >= 40 && gh >= 20) {
+        ctx.fillStyle = pal.text;
+        ctx.font = '600 9px "JetBrains Mono", ui-monospace, monospace';
+        const v = r.item.totalOutBtc;
+        const compact = v >= 1 ? v.toFixed(1) : v >= 0.01 ? v.toFixed(2) : v.toFixed(3);
+        if (ctx.measureText(compact).width <= gw - 12) ctx.fillText(compact, gx + 6, gy + 4);
       }
       ctx.restore();
     }
