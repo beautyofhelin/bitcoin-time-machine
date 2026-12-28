@@ -1,0 +1,10 @@
+{
+  "name": "bitcoin-time-machine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Explore any date in Bitcoin history since the 2009 Genesis Block with live mempool.space data, interactive block anatomy, and 1-click X share cards.",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

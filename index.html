@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bitcoin Time Machine — Explore Any Day Since the 2009 Genesis Block</title>
+  <meta name="description" content="Pick your birthday or any date since January 3, 2009. Inspect the real Bitcoin block mined that day, decode its coinbase message, see real historical vs live BTC prices, and export a 1200x675 X share card." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2306070a' stroke='%23e5b55c' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Georgia,serif' font-size='34' font-weight='bold' fill='%23f5d07b'%3E%E2%82%BF%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="vault-backdrop" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-emblem" aria-hidden="true">₿</span>
+        <div class="brand-text">
+          <span class="brand-title">BITCOIN TIME MACHINE</span>
+          <span class="brand-sub">Live On-Chain Archive · 2009 → Present</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="live-pill" id="live-price-pill" title="Live Bitcoin spot price via mempool.space">BTC —</div>
+        <button type="button" class="btn btn-gold" id="share-open-btn">
+          <span aria-hidden="true">✦</span> Share Card (PNG)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- Command Portal -->
+    <section class="portal-card" aria-label="Date and Era Controls">
+      <div class="portal-row">
+        <div class="date-group">
+          <label for="date-input" class="field-label">ENTER YOUR BIRTHDAY OR ANY DATE</label>
+          <div class="date-controls">
+            <input type="date" id="date-input" class="date-input" min="2009-01-03" />
+            <button type="button" class="btn btn-gold-soft" id="jump-btn">Jump to Block</button>
+            <button type="button" class="btn btn-ghost" id="random-btn">Random Day</button>
+            <button type="button" class="btn btn-ghost" id="latest-btn">Latest Block</button>
+          </div>
+        </div>
+
+        <div class="timeline-box">
+          <div class="timeline-head">
+            <span class="field-label">BITCOIN ERA TIMELINE (2009 → NOW)</span>
+            <span class="timeline-date-badge" id="timeline-date-badge">—</span>
+          </div>
+          <div class="timeline-track-wrap">
+            <div class="timeline-track">
+              <div class="timeline-progress" id="timeline-progress"></div>
+            </div>
+            <div class="timeline-thumb" id="timeline-thumb" aria-hidden="true"></div>
+            <input type="range" id="timeline-range" class="timeline-range" aria-label="Scrub Bitcoin timeline" />
+            <div class="timeline-markers" id="timeline-markers"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="preset-strip" id="preset-strip" aria-label="Historic Bitcoin Presets"></div>
+    </section>
+
+    <div class="status-banner" id="status-banner" hidden></div>
+
+    <!-- Main Hero Split -->
+    <section class="hero-grid">
+      <!-- Left Column: Block Artifact + Value Calculator -->
+      <article class="vault-panel artifact-panel">
+        <div class="artifact-head">
+          <div>
+            <div class="kicker-row">
+              <span class="epoch-pill" id="block-epoch">Epoch —</span>
+              <span class="pool-pill" id="block-pool">—</span>
+            </div>
+            <h1 class="block-title">Block <span id="block-height">#—</span></h1>
+            <p class="block-meta">
+              <span id="block-datetime">—</span>
+              <span class="meta-sep">·</span>
+              <a id="block-hash-link" class="hash-link" href="https://mempool.space" target="_blank" rel="noopener noreferrer">—</a>
+            </p>
+          </div>
+        </div>
+
+        <div class="coinbase-card" id="coinbase-card" hidden>
+          <span class="coinbase-label">DECODED COINBASE INSCRIPTION</span>
+          <p class="coinbase-quote" id="coinbase-text"></p>
+        </div>
+
+        <div class="price-vault">
+          <div class="price-vault-head">
+            <span class="field-label">TIME MACHINE VALUE</span>
+            <div class="amount-pills" id="amount-pills" role="group" aria-label="Investment amount"></div>
+          </div>
+
+          <div id="price-priced-view">
+            <div class="price-pair">
+              <div class="price-cell">
+                <span class="price-k">BTC PRICE THAT DAY</span>
+                <span class="price-v" id="price-then">—</span>
+              </div>
+              <div class="price-cell">
+                <span class="price-k">BTC PRICE TODAY (LIVE)</span>
+                <span class="price-v is-gold" id="price-now">—</span>
+              </div>
+            </div>
+
+            <div class="roi-box">
+              <p class="roi-subtitle" id="roi-subtitle">—</p>
+              <div class="roi-main-row">
+                <span class="roi-big-value" id="roi-big-value">—</span>
+                <span class="roi-pct-badge" id="roi-pct-badge">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="price-pre-view" class="pre-era-box" hidden>
+            <span class="pre-era-tag">PRE-EXCHANGE ERA</span>
+            <p class="pre-era-title" id="pre-era-reason">No market price yet (pre-exchange era)</p>
+            <p class="pre-era-copy">
+              Public exchange price history on mempool.space starts on July 18, 2010. Before that, Bitcoin circulated peer-to-peer with no established market price.
+            </p>
+          </div>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="telemetry-tile">
+            <span class="t-label">TRANSACTIONS</span>
+            <span class="t-val" id="stat-tx-count">—</span>
+          </div>
+          <div class="telemetry-tile">
+            <span class="t-label">BLOCK REWARD</span>
+            <span class="t-val" id="stat-reward">—</span>
+          </div>
+          <div class="telemetry-tile">
+            <span class="t-label">TOTAL FEES</span>
+            <span class="t-val" id="stat-fees">—</span>
+          </div>
+          <div class="telemetry-tile">
+            <span class="t-label">BLOCK SIZE &amp; WEIGHT</span>
+            <span class="t-val" id="stat-size">—</span>
+            <div class="full-bar"><div class="full-bar-fill" id="stat-full-bar"></div></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Right Column: Interactive Block Anatomy Canvas -->
+      <article class="vault-panel anatomy-panel">
+        <div class="anatomy-head">
+          <div>
+            <h2 class="panel-title">Block Anatomy</h2>
+            <p class="panel-sub" id="tx-sample-note">Click any tile to inspect the real transaction</p>
+          </div>
+          <div class="metric-toggle" role="group" aria-label="Treemap sizing metric">
+            <button type="button" class="toggle-btn is-active" id="metric-value-btn">By BTC Value</button>
+            <button type="button" class="toggle-btn" id="metric-vsize-btn">By vSize</button>
+          </div>
+        </div>
+
+        <div class="legend-bar">
+          <span class="legend-item"><i class="swatch is-coinbase"></i>Coinbase</span>
+          <span class="legend-item"><i class="swatch is-low"></i>&lt;5 sat/vB</span>
+          <span class="legend-item"><i class="swatch is-std"></i>5–30</span>
+          <span class="legend-item"><i class="swatch is-high"></i>30–100</span>
+          <span class="legend-item"><i class="swatch is-urgent"></i>100+ sat/vB</span>
+        </div>
+
+        <div class="canvas-stage">
+          <canvas id="anatomy-canvas" aria-label="Interactive treemap of real Bitcoin block transactions"></canvas>
+        </div>
+
+        <div class="inspector-drawer" aria-label="Selected Transaction Details">
+          <div class="inspector-top">
+            <span class="tx-badge" id="inspector-badge">SELECT A TX</span>
+            <a class="hash-link" id="inspector-txid" href="https://mempool.space" target="_blank" rel="noopener noreferrer">—</a>
+          </div>
+          <div class="inspector-metrics">
+            <div><span class="im-k">VALUE MOVED</span><span class="im-v" id="inspector-btc">—</span></div>
+            <div><span class="im-k">FEE PAID</span><span class="im-v" id="inspector-fee">—</span></div>
+            <div><span class="im-k">VIRTUAL SIZE</span><span class="im-v" id="inspector-vsize">—</span></div>
+            <div><span class="im-k">FLOW</span><span class="im-v" id="inspector-io">—</span></div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Real Transactions Ledger -->
+    <section class="vault-panel ledger-panel" aria-label="Block Transactions Ledger">
+      <div class="ledger-head">
+        <h2 class="panel-title">On-Chain Transactions in This Block</h2>
+        <span class="panel-sub">Click any row to highlight it in Block Anatomy, or open its txid on mempool.space</span>
+      </div>
+      <div class="table-wrap">
+        <table class="tx-table">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Transaction ID</th>
+              <th class="num">Total Output</th>
+              <th class="num">Fee Rate</th>
+              <th class="num">Size</th>
+            </tr>
+          </thead>
+          <tbody id="tx-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>100% live Bitcoin blockchain &amp; historical price data from <a href="https://mempool.space" target="_blank" rel="noopener noreferrer">mempool.space</a>. Zero simulated numbers.</span>
+      <span>Open source by <a href="https://github.com/beautyofhelin" target="_blank" rel="noopener noreferrer">github.com/beautyofhelin</a></span>
+    </div>
+  </footer>
+
+  <!-- 1200x675 X Share Card Modal -->
+  <div class="modal-overlay" id="share-modal" hidden role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="share-modal-title" class="panel-title">Your X Share Card (1200×675 PNG)</h2>
+          <p class="panel-sub">High-resolution card ready to post on X with your chosen date's real Bitcoin block.</p>
+        </div>
+        <button type="button" class="btn btn-ghost modal-close" id="share-close-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="share-preview-wrap">
+        <canvas id="share-canvas" width="1200" height="675"></canvas>
+      </div>
+
+      <div class="share-post-box">
+        <label for="share-post-preview" class="field-label">READY-TO-POST X TEXT</label>
+        <textarea id="share-post-preview" rows="4" readonly></textarea>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-gold" id="share-download-btn">Download PNG (1200×675)</button>
+        <button type="button" class="btn btn-gold-soft" id="share-copy-btn">Copy X Post Text</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
